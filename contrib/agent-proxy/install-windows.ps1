@@ -104,8 +104,10 @@ $pull = if ($NoSync) { 'rem sync disabled' } else { "git -C `"$Checkout`" pull -
 
 $action = New-ScheduledTaskAction -Execute $run -WorkingDirectory $HOME
 $userId = "$env:USERDOMAIN\$env:USERNAME"
+$startBoundary = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ss")
 # A repetition needs a StartBoundary, which the PowerShell cmdlets omit on a
-# logon trigger, so the task is registered from XML instead.
+# logon trigger, so the task is registered from XML. The time trigger anchors
+# the 15-minute cadence; the logon trigger catches a machine that was off.
 $xml = @"
 <?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -113,6 +115,14 @@ $xml = @"
     <Description>Reconcile native AI agent configuration from the CLI proxy endpoint</Description>
   </RegistrationInfo>
   <Triggers>
+    <TimeTrigger>
+      <StartBoundary>$startBoundary</StartBoundary>
+      <Enabled>true</Enabled>
+      <Repetition>
+        <Interval>PT15M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+    </TimeTrigger>
     <LogonTrigger>
       <Enabled>true</Enabled>
       <UserId>$userId</UserId>
