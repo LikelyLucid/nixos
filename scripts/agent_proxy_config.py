@@ -298,27 +298,32 @@ def credential_path(spec, base):
 def exclusive_lock(path):
     """Hold an exclusive lock on `path`.
 
-    POSIX uses flock; Windows locks the first byte with msvcrt. The lock only
-    serializes overlapping service runs, so losing it is never data loss.
+    POSIX uses flock; Windows locks the first byte through a raw descriptor so
+    buffered I/O cannot move the position the lock is released from. The lock
+    only serializes overlapping service runs, so losing it is never data loss.
     """
-    with open(path, "a+b") as handle:
-        if os.name != "nt":
+    if os.name == "nt":
+        descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            if os.fstat(descriptor).st_size == 0:
+                os.write(descriptor, b"\0")
+                os.fsync(descriptor)
+            os.lseek(descriptor, 0, os.SEEK_SET)
+            msvcrt.locking(descriptor, msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                os.lseek(descriptor, 0, os.SEEK_SET)
+                msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
+        finally:
+            os.close(descriptor)
+    else:
+        with open(path, "a+b") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
             try:
                 yield
             finally:
                 fcntl.flock(handle, fcntl.LOCK_UN)
-        else:
-            handle.seek(0)
-            if handle.read(1) == b"":
-                handle.write(b"\0")
-                handle.flush()
-            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
-            try:
-                yield
-            finally:
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def key_reader(spec, key_file):
