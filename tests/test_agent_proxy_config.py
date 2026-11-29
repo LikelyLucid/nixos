@@ -163,6 +163,21 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("mine", claude["mcpServers"])
         self.assertIn("projects", claude)
 
+    def test_provider_restriction_is_opt_out(self):
+        ours = [
+            {"action": "provider.use", "resource": "*", "effect": "deny"},
+            {"action": "provider.use", "resource": "cliproxy", "effect": "allow"},
+        ]
+        self.spec["restrict_providers"] = False
+        self.write(".config/opencode/opencode.jsonc", {"providers": {"ollama": {"name": "Keep"}}, "policies": ours})
+        document = json.loads(self.planned()[".config/opencode/opencode.jsonc"])
+        self.assertNotIn("policies", document)
+        self.assertIn("ollama", document["providers"])
+        # A policy the user wrote is never removed.
+        self.write(".config/opencode/opencode.jsonc", {"policies": [{"action": "read", "resource": "*", "effect": "deny"}]})
+        document = json.loads(self.planned()[".config/opencode/opencode.jsonc"])
+        self.assertEqual(document["policies"], [{"action": "read", "resource": "*", "effect": "deny"}])
+
     def test_utf8_bom_documents_are_accepted(self):
         # Windows editors and PowerShell 5.1 add a BOM to UTF-8 files.
         (self.home / ".config/opencode").mkdir(parents=True)

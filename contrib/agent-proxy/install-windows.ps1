@@ -89,6 +89,7 @@ $document = [ordered]@{
     cat_args       = @('/c', 'type')
     codex_version  = 'auto'
     clients        = @($Clients.Split(',') | Where-Object { $_ })
+    restrict_providers = $false
 }
 $document | ConvertTo-Json -Depth 4 | Set-Content -Encoding ascii -Path $spec
 

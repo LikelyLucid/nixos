@@ -86,6 +86,7 @@ document = {
     "cat_executable": "/usr/bin/cat",
     "codex_version": version,
     "clients": [c for c in clients.split(",") if c],
+    "restrict_providers": False,
 }
 with open(path, "w", encoding="utf-8") as stream:
     json.dump(document, stream, indent=2)

@@ -414,10 +414,16 @@ def configure(spec, base, catalogs):
     if "opencode" in clients:
         opencode = load(opencode_config_path(home))
         opencode.setdefault("$schema", "https://opencode.ai/config.json")
-        opencode.setdefault("policies", [
+        # NixOS hosts restrict providers to the proxy. A host that already uses
+        # other providers keeps them unless the spec asks for the restriction.
+        ours = [
             {"action": "provider.use", "resource": "*", "effect": "deny"},
             {"action": "provider.use", "resource": "cliproxy", "effect": "allow"},
-        ])
+        ]
+        if spec.get("restrict_providers", True):
+            opencode.setdefault("policies", ours)
+        elif opencode.get("policies") == ours:
+            del opencode["policies"]
         provider = opencode.setdefault("providers", {}).setdefault("cliproxy", {})
         provider.update({"name": "CLI proxy", "package": "@opencode/ai/providers/openai-compatible",
                          "models": opencode_models})
