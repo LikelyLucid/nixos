@@ -36,13 +36,25 @@ fi
 script=$checkout/scripts/agent_proxy_config.py
 [ -f "$script" ] || die "reconciler missing at $script"
 
-# 2. Isolated Python environment: the reconciler needs json5 and tomlkit.
-if [ ! -x "$venv/bin/python" ]; then
+# 2. Private Python environment for the reconciler (json5 and tomlkit).
+#    Debian/Ubuntu often ship `venv` without ensurepip; fall back to a user install.
+python_cmd=
+if [ -x "$venv/bin/pip" ]; then
+  python_cmd=$venv/bin/python
+  "$venv/bin/pip" install --quiet --upgrade json5 tomlkit
+elif python3 -m venv "$venv" >/dev/null 2>&1 && [ -x "$venv/bin/pip" ]; then
   say "creating $venv"
-  python3 -m venv "$venv"
+  python_cmd=$venv/bin/python
+  "$venv/bin/pip" install --quiet --upgrade pip
+  "$venv/bin/pip" install --quiet json5 tomlkit
+else
+  rm -rf "$venv"
+  say "no usable venv; installing json5 and tomlkit into the user site-packages"
+  python3 -m pip install --quiet --user --break-system-packages json5 tomlkit 2>/dev/null \
+    || python3 -m pip install --quiet --user json5 tomlkit
+  python_cmd=$(command -v python3)
 fi
-"$venv/bin/pip" install --quiet --upgrade pip
-"$venv/bin/pip" install --quiet json5 tomlkit
+"$python_cmd" -c 'import json5, tomlkit' || die "the reconciler dependencies did not install"
 
 # 3. Private connection values. The key is supplied once; rotations replace it here.
 mkdir -p "$(dirname "$key_file")" "$(dirname "$url_file")" "$state"
@@ -93,7 +105,7 @@ cat > "$state/run.sh" <<RUN
 #!/bin/sh
 set -u
 $pull
-exec $(printf '%q' "$venv/bin/python") $(printf '%q' "$script") --spec $(printf '%q' "$spec")
+exec $(printf '%q' "$python_cmd") $(printf '%q' "$script") --spec $(printf '%q' "$spec")
 RUN
 chmod 700 "$state/run.sh"
 
