@@ -94,15 +94,46 @@ $document = [ordered]@{
 $document | ConvertTo-Json -Depth 4 | Set-Content -Encoding ascii -Path $spec
 
 # 5. Scheduled task: run at logon and every 15 minutes afterwards.
-#    The wrapper keeps the task action stable if paths change later.
-$pull = if ($NoSync) { 'rem sync disabled' } else { "git -C `"$Checkout`" pull --ff-only --quiet >nul 2>&1" }
+#    run.cmd writes its own last-run.log, so the periodic run can stay
+#    windowless. Task Scheduler's <Hidden> only hides the task from its own
+#    list; a .cmd action still gets a console, which Windows Terminal shows as a
+#    window. run-hidden.vbs is started by wscript.exe and launches run.cmd with
+#    a hidden window, so nothing flashes on screen every 15 minutes.
+$pull = if ($NoSync) { 'rem sync disabled' } else { "git -C `"$Checkout`" pull --ff-only --quiet" }
 @(
     '@echo off'
-    $pull
-    "`"$python`" `"$script`" --spec `"$spec`""
+    'rem Reconcile native agent configuration. Output goes to last-run.log so the'
+    'rem periodic run can stay windowless (see run-hidden.vbs).'
+    'setlocal enabledelayedexpansion'
+    'set "log=%~dp0last-run.log"'
+    '('
+    '  echo [%DATE% %TIME%] agent proxy reconciler'
+    "  $pull"
+    "  `"$python`" `"$script`" --spec `"$spec`""
+    '  echo exit=!ERRORLEVEL!'
+    ') > "%log%" 2>&1'
+    'endlocal'
 ) | Set-Content -Encoding ascii -Path $run
 
-$action = New-ScheduledTaskAction -Execute $run -WorkingDirectory $HOME
+$hidden = Join-Path $state 'run-hidden.vbs'
+@(
+    "' Run the agent proxy reconciler without a console window."
+    "'"
+    "' run-hidden.vbs is started by wscript.exe, a GUI-subsystem host, and runs"
+    "' run.cmd with a hidden window. Task Scheduler's <Hidden> alone would still"
+    "' show the console (as a Windows Terminal window on current Windows)."
+    'Option Explicit'
+    ''
+    'Dim sh, q, run'
+    'Set sh = CreateObject("WScript.Shell")'
+    'q = Chr(34)'
+    "run = `"$run`""
+    ''
+    "sh.CurrentDirectory = `"$HOME`""
+    'sh.Run q & run & q, 0, False'
+) | Set-Content -Encoding ascii -Path $hidden
+
+$wscript = Join-Path $env:SystemRoot 'System32\wscript.exe'
 $userId = "$env:USERDOMAIN\$env:USERNAME"
 $startBoundary = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ss")
 # A repetition needs a StartBoundary, which the PowerShell cmdlets omit on a
@@ -160,7 +191,8 @@ $xml = @"
   </Settings>
   <Actions Context="Author">
     <Exec>
-      <Command>$run</Command>
+      <Command>$wscript</Command>
+      <Arguments>//B //Nologo "$hidden"</Arguments>
       <WorkingDirectory>$HOME</WorkingDirectory>
     </Exec>
   </Actions>
@@ -171,11 +203,11 @@ try {
 } catch {
     # Registering without elevation is not always allowed; schtasks creates a user task.
     Say "falling back to schtasks: $($_.Exception.Message)"
-    & schtasks.exe /Create /TN $taskName /SC MINUTE /MO 15 /TR "`"$run`"" /F | Out-Null
+    & schtasks.exe /Create /TN $taskName /SC MINUTE /MO 15 /TR "`"$wscript`" //B //Nologo `"$hidden`"" /F | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "scheduled task registration failed" }
 }
 
-Say "running the reconciler once"
+Say "running the reconciler once (output in $state\last-run.log)"
 & $run
 if ($LASTEXITCODE -ne 0) { throw "reconciler failed; nothing was replaced" }
 
