@@ -24,17 +24,27 @@ Windows (native, PowerShell 5.1 or later):
 ```powershell
 $env:CLIPROXY_API_KEY = 'sk-...'
 powershell -NoProfile -ExecutionPolicy Bypass -File .\contrib\agent-proxy\install-windows.ps1
+# If %USERPROFILE%\nixos already exists for something else:
+#   ... -Checkout "$HOME\nixos-config"
 ```
 
 Both installers:
 
 1. Clone or fast-forward this repository (the reconciler is the source of truth).
-2. Create a private Python environment with `json5` and `tomlkit`.
+2. Create a private Python environment with `json5` and `tomlkit`. Debian and
+   Ubuntu often ship `python3-venv` without `ensurepip`, so the Linux installer
+   falls back to `pip install --user --break-system-packages`.
 3. Write the key to `~/.config/cliproxy/client-api-key` and the base URL to
-   `~/.config/cliproxy/base-url`, owner-only (`0600`, or a stripped ACL on
-   Windows).
+   `~/.config/cliproxy/base-url`, owner-only (`0600`, or a stripped ACL that
+   keeps full control with the user on Windows).
 4. Run `scripts/agent_proxy_config.py` once.
 5. Install the timer/scheduled task that repeats the run every 15 minutes.
+   On Windows the task repeats from the install time and also runs at logon.
+
+The spec passes `codex_version: "auto"`, so the native catalog URL follows an
+upgraded Codex automatically. The proxy serves a Codex-native catalog only to
+recent Codex releases; 0.172.0 is known good, and an older client keeps working
+through fallback metadata but warns that the model is unknown.
 
 `AGENT_PROXY_SYNC=0` (Linux) or `-NoSync` (Windows) stops the periodic
 `git pull`. The reconciler itself never needs the network beyond the model
@@ -49,7 +59,9 @@ endpoint URL.
   upgraded Codex asks the endpoint for its own catalog shape.
 - **OpenCode v2** uses `{file:<pinned key>}` in `providers.cliproxy.settings`.
   The installer and reconciler keep whichever filename the host already has
-  (`opencode.jsonc` or `opencode.json`).
+  (`opencode.jsonc` or `opencode.json`). The NixOS hosts restrict providers to
+  the proxy; portable hosts pass `restrict_providers: false` so an existing
+  Ollama or other provider keeps working.
 - Pi and Claude Code are written only when `clients` names them. The Windows
   installer defaults to `codex,opencode`.
 
