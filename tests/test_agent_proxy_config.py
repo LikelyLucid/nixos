@@ -163,6 +163,32 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("mine", claude["mcpServers"])
         self.assertIn("projects", claude)
 
+    def test_client_subset_and_windows_key_reader(self):
+        self.spec["clients"] = ["codex", "opencode"]
+        self.spec["cat_executable"] = r"C:\Windows\System32\cmd.exe"
+        self.spec["cat_args"] = ["/c", "type"]
+        docs = self.planned()
+        self.assertEqual(set(docs), {".codex/config.toml", ".config/opencode/opencode.jsonc"})
+        auth = tomllib.loads(docs[".codex/config.toml"].decode())["model_providers"]["cliproxy"]["auth"]
+        self.assertEqual(auth["command"], r"C:\Windows\System32\cmd.exe")
+        self.assertEqual(auth["args"], ["/c", "type", str(proxy.credential_path(self.spec, BASE))])
+        self.assertNotIn(KEY.encode(), b"\n".join(docs.values()))
+
+    def test_opencode_uses_the_filename_a_machine_already_has(self):
+        self.write(".config/opencode/opencode.json", {"providers": {"other": {"name": "Keep"}}})
+        docs = self.planned()
+        self.assertIn(".config/opencode/opencode.json", docs)
+        self.assertNotIn(".config/opencode/opencode.jsonc", docs)
+        document = json.loads(docs[".config/opencode/opencode.json"])
+        self.assertIn("other", document["providers"])
+        self.assertEqual(document["providers"]["cliproxy"]["settings"]["baseURL"], BASE)
+
+    def test_opencode_normalizes_an_object_model_reference(self):
+        self.write(".config/opencode/opencode.jsonc", {"model": {"providerID": "ollama", "model": "glm-5.1:cloud"}})
+        document = json.loads(self.planned()[".config/opencode/opencode.jsonc"])
+        # A non-cliproxy choice is the user's; only the malformed object form is rewritten.
+        self.assertEqual(document["model"], "ollama/glm-5.1:cloud")
+
     def test_idempotence_private_files_and_rotation(self):
         self.sync()
         paths = [p for p, _, _ in proxy.configure(self.spec, BASE, CATALOGS)]

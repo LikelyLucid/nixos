@@ -73,6 +73,16 @@ An interrupted run is safe to retry and is retried by systemd.
 The known old imperative `opencode-cliproxy-chat` profile package is removed by a
 narrow Home Manager migration. No other imperative profile entries are removed.
 
+## Native Windows and non-NixOS Linux hosts
+
+Hosts outside this flake use the same reconciler with a private key file instead
+of SOPS. See [CLI proxy clients on non-NixOS hosts](../contrib/agent-proxy/README.md).
+The reconciler takes a `clients` list (default `codex,opencode,pi,claude`), an
+optional `cat_args` prefix for the native key reader, and keeps whichever
+OpenCode v2 config filename the host already has. Everything else — endpoint
+pinning, catalog validation, last-known-good fallback, atomic writes and
+backups — is identical.
+
 ## Inspect or retry
 
 ```sh

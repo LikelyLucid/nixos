@@ -2,8 +2,8 @@
 """Reconcile native agent configuration from private SOPS files, never launch agents."""
 
 import argparse
+import contextlib
 import copy
-import fcntl
 import hashlib
 import json
 import os
@@ -16,8 +16,16 @@ import tempfile
 import urllib.parse
 import urllib.request
 
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
 import json5
 import tomlkit
+
+IS_WINDOWS = os.name == "nt"
+ALL_CLIENTS = ("codex", "opencode", "pi", "claude")
 
 MAX_CATALOG_BYTES = 4 * 1024 * 1024
 
@@ -25,9 +33,10 @@ MAX_CATALOG_BYTES = 4 * 1024 * 1024
 def read_private(path):
     path = Path(path)
     info = path.stat()
-    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+    # Windows has no owner/group/other mode bits; profile ACLs carry the restriction.
+    if not stat.S_ISREG(info.st_mode) or (not IS_WINDOWS and info.st_mode & 0o077):
         raise ValueError("Secret must be a private regular file")
-    value = path.read_text().strip()
+    value = path.read_text(encoding="utf-8").strip()
     if not value or any(c.isspace() for c in value):
         raise ValueError("Secret must contain one nonempty value")
     return value
@@ -72,11 +81,12 @@ def atomic_write(path, content, expected=None):
         if expected is not None and snapshot(path) != expected:
             raise RuntimeError("Configuration changed concurrently; retry reconciliation")
         os.replace(name, path)
-        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        if hasattr(os, "O_DIRECTORY"):
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
     finally:
         Path(name).unlink(missing_ok=True)
 
@@ -93,9 +103,9 @@ def read_document(path, kind="json", seed=None):
     if raw is None and seed and Path(seed).exists():
         raw = Path(seed).read_bytes()
     if kind == "toml":
-        document = tomlkit.parse(raw.decode()) if raw else tomlkit.document()
+        document = tomlkit.parse(raw.decode("utf-8")) if raw else tomlkit.document()
     else:
-        document = json5.loads(raw.decode(), allow_duplicate_keys=False) if raw else {}
+        document = json5.loads(raw.decode("utf-8"), allow_duplicate_keys=False) if raw else {}
     if not isinstance(document, dict):
         # TOMLDocument is a dict subclass.
         raise ValueError("Configuration must be an object")
@@ -284,12 +294,63 @@ def credential_path(spec, base):
     return Path(spec["home"]) / ".local/state/agent-proxy-config/credentials" / endpoint
 
 
+@contextlib.contextmanager
+def exclusive_lock(path):
+    """Hold an exclusive lock on `path`.
+
+    POSIX uses flock; Windows locks the first byte with msvcrt. The lock only
+    serializes overlapping service runs, so losing it is never data loss.
+    """
+    with open(path, "a+b") as handle:
+        if os.name != "nt":
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+        else:
+            handle.seek(0)
+            if handle.read(1) == b"":
+                handle.write(b"\0")
+                handle.flush()
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def key_reader(spec, key_file):
+    """Return the argv that prints the pinned key and a shell rendering of it.
+
+    Unix clients run `cat <file>`; Windows clients run `cmd /c type <file>` because
+    `cat` is not guaranteed on PATH. Codex receives the argv form and Pi/Claude the
+    rendered string.
+    """
+    argv = [spec["cat_executable"], *spec.get("cat_args", []), str(key_file)]
+    render = subprocess.list2cmdline(argv) if IS_WINDOWS else shlex.join(argv)
+    return argv, render
+
+
+def opencode_config_path(home):
+    """Pick the OpenCode v2 config filename this machine already uses.
+
+    Both `opencode.jsonc` and `opencode.json` are accepted by v2; prefer the one
+    that exists so a machine never ends up with two competing documents.
+    """
+    for name in ("opencode.jsonc", "opencode.json"):
+        if (home / ".config/opencode" / name).exists():
+            return Path(".config/opencode") / name
+    return Path(".config/opencode/opencode.jsonc")
+
+
 def configure(spec, base, catalogs):
     """Stage every merge before writing; manage only the cliproxy connection and defaults."""
     home = Path(spec["home"])
-    cat = spec["cat_executable"]
+    clients = set(spec.get("clients", ALL_CLIENTS))
     key_file = str(credential_path(spec, base))
-    key_command = shlex.join([cat, key_file])
+    key_argv, key_command = key_reader(spec, key_file)
     standard, pi_models, opencode_models = build_models(catalogs)
     available = {m["id"] for m in pi_models}
     pending = []
@@ -300,83 +361,92 @@ def configure(spec, base, catalogs):
         pending.append((path, document, old, kind))
         return document
 
-    codex = load(".codex/config.toml", "toml")
-    # Migrate only our obsolete catalog override; preserve independent user catalogs.
-    local_catalog = codex.get("model_catalog_json")
-    if local_catalog:
-        if "/agent-proxy/" not in local_catalog:
-            raise ValueError("Remove the independent Codex model_catalog_json before enabling proxy discovery")
-        del codex["model_catalog_json"]
-    codex["model_provider"] = "cliproxy"
-    codex.setdefault("model", default_model(available))
-    codex.setdefault("model_reasoning_effort", "medium")
-    provider = codex.setdefault("model_providers", {}).setdefault("cliproxy", {})
-    for field in ("env_key", "experimental_bearer_token", "requires_openai_auth"):
-        provider.pop(field, None)
-    provider.update({"name": "CLI proxy", "base_url": base, "wire_api": "responses",
-                     "model_catalog_url": base + "/models?client_version=" + spec["codex_version"],
-                     "auth": {"command": cat, "args": [key_file], "refresh_interval_ms": 30000}})
-    for name, server in spec.get("mcp_servers", {}).items():
-        codex.setdefault("mcp_servers", {})[name] = server
+    if "codex" in clients:
+        codex = load(".codex/config.toml", "toml")
+        # Migrate only our obsolete catalog override; preserve independent user catalogs.
+        local_catalog = codex.get("model_catalog_json")
+        if local_catalog:
+            if "/agent-proxy/" not in local_catalog:
+                raise ValueError("Remove the independent Codex model_catalog_json before enabling proxy discovery")
+            del codex["model_catalog_json"]
+        codex["model_provider"] = "cliproxy"
+        codex.setdefault("model", default_model(available))
+        codex.setdefault("model_reasoning_effort", "medium")
+        provider = codex.setdefault("model_providers", {}).setdefault("cliproxy", {})
+        for field in ("env_key", "experimental_bearer_token", "requires_openai_auth"):
+            provider.pop(field, None)
+        provider.update({"name": "CLI proxy", "base_url": base, "wire_api": "responses",
+                         "model_catalog_url": base + "/models?client_version=" + spec["codex_version"],
+                         "auth": {"command": key_argv[0], "args": key_argv[1:],
+                                  "refresh_interval_ms": 30000}})
+        for name, server in spec.get("mcp_servers", {}).items():
+            codex.setdefault("mcp_servers", {})[name] = server
 
-    opencode = load(".config/opencode/opencode.jsonc")
-    opencode.setdefault("$schema", "https://opencode.ai/config.json")
-    opencode.setdefault("policies", [
-        {"action": "provider.use", "resource": "*", "effect": "deny"},
-        {"action": "provider.use", "resource": "cliproxy", "effect": "allow"},
-    ])
-    provider = opencode.setdefault("providers", {}).setdefault("cliproxy", {})
-    provider.update({"name": "CLI proxy", "package": "@opencode/ai/providers/openai-compatible",
-                     "models": opencode_models})
-    provider.pop("env", None)
-    provider.setdefault("settings", {}).update({"baseURL": base, "apiKey": "{file:" + key_file + "}"})
-    old_model = opencode.get("model", "")
-    if not old_model or (old_model.startswith("cliproxy/") and old_model.removeprefix("cliproxy/") not in available):
-        opencode["model"] = "cliproxy/" + default_model(available)
-    for name, server in spec.get("mcp_servers", {}).items():
-        opencode.setdefault("mcp", {}).setdefault("servers", {})[name] = {
-            "type": "local", "command": [server["command"], *server.get("args", [])]}
+    if "opencode" in clients:
+        opencode = load(opencode_config_path(home))
+        opencode.setdefault("$schema", "https://opencode.ai/config.json")
+        opencode.setdefault("policies", [
+            {"action": "provider.use", "resource": "*", "effect": "deny"},
+            {"action": "provider.use", "resource": "cliproxy", "effect": "allow"},
+        ])
+        provider = opencode.setdefault("providers", {}).setdefault("cliproxy", {})
+        provider.update({"name": "CLI proxy", "package": "@opencode/ai/providers/openai-compatible",
+                         "models": opencode_models})
+        provider.pop("env", None)
+        provider.setdefault("settings", {}).update({"baseURL": base, "apiKey": "{file:" + key_file + "}"})
+        old_model = opencode.get("model", "")
+        if isinstance(old_model, dict):
+            # OpenCode's runtime shape is not valid file syntax; rewrite it as provider/model.
+            old_model = "/".join(filter(None, (old_model.get("providerID"), old_model.get("model"))))
+            opencode["model"] = old_model
+        if not old_model or (old_model.startswith("cliproxy/") and old_model.removeprefix("cliproxy/") not in available):
+            opencode["model"] = "cliproxy/" + default_model(available)
+        for name, server in spec.get("mcp_servers", {}).items():
+            opencode.setdefault("mcp", {}).setdefault("servers", {})[name] = {
+                "type": "local", "command": [server["command"], *server.get("args", [])]}
 
-    pi = load(".pi/agent/models.json", seed=spec.get("pi_models_seed"))
-    provider = pi.setdefault("providers", {}).setdefault("cliproxy", {})
-    provider.update({"baseUrl": base, "api": "openai-completions", "apiKey": "!" + key_command,
-                     "models": pi_models})
-    # Stored credentials take precedence over models.json; store a command, never the key.
-    auth = load(".pi/agent/auth.json")
-    auth["cliproxy"] = {"type": "api_key", "key": "!" + key_command}
-    settings = load(".pi/agent/settings.json", seed=spec.get("pi_settings_seed"))
-    settings.setdefault("defaultProvider", "cliproxy")
-    if settings["defaultProvider"] == "cliproxy":
-        settings["defaultModel"] = default_model(available, settings.get("defaultModel"))
-    settings.setdefault("defaultThinkingLevel", "medium")
-    # Preserve the external settings symlink: these defaults belong in a writable local file.
-    # Pi settings remain user-owned; only initialize them if absent.
-    if pending[-1][2][1] is not None:
-        pending.pop()
+    if "pi" in clients:
+        pi = load(".pi/agent/models.json", seed=spec.get("pi_models_seed"))
+        provider = pi.setdefault("providers", {}).setdefault("cliproxy", {})
+        provider.update({"baseUrl": base, "api": "openai-completions", "apiKey": "!" + key_command,
+                         "models": pi_models})
+        # Stored credentials take precedence over models.json; store a command, never the key.
+        auth = load(".pi/agent/auth.json")
+        auth["cliproxy"] = {"type": "api_key", "key": "!" + key_command}
+        settings = load(".pi/agent/settings.json", seed=spec.get("pi_settings_seed"))
+        settings.setdefault("defaultProvider", "cliproxy")
+        if settings["defaultProvider"] == "cliproxy":
+            settings["defaultModel"] = default_model(available, settings.get("defaultModel"))
+        settings.setdefault("defaultThinkingLevel", "medium")
+        # Preserve the external settings symlink: these defaults belong in a writable local file.
+        # Pi settings remain user-owned; only initialize them if absent.
+        if pending[-1][2][1] is not None:
+            pending.pop()
 
-    claude = load(".claude/settings.json")
-    claude["apiKeyHelper"] = key_command
-    claude_env = claude.setdefault("env", {})
-    for field in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
-        claude_env.pop(field, None)
-    claude_env.update({"ANTHROPIC_BASE_URL": base.removesuffix("/v1"),
-                       "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1",
-                       "CLAUDE_CODE_API_KEY_HELPER_TTL_MS": "30000"})
-    claude_models = sorted(name for name in standard if "claude" in name.lower())
-    # Claude Code is a client, not a requirement for Anthropic-only inference.
-    # If this gateway advertises no Claude models, use its available default
-    # through /v1/messages instead of the CLI's unsupported built-in Opus ID.
-    choices = claude_models or sorted(available)
-    fallback = next((n for n in claude_models if "sonnet" in n), default_model(available))
-    if claude.get("model") not in choices and claude.get("model") not in ("opus", "sonnet", "haiku"):
-        claude["model"] = fallback
-    claude["availableModels"] = choices
-    for family in ("opus", "sonnet", "haiku"):
-        matches = [name for name in claude_models if family in name.lower()]
-        claude_env["ANTHROPIC_DEFAULT_" + family.upper() + "_MODEL"] = matches[-1] if matches else fallback
-    if spec.get("mcp_servers"):
-        mcp = load(".claude.json")
-        mcp.setdefault("mcpServers", {}).update(spec["mcp_servers"])
+    if "claude" in clients:
+        claude = load(".claude/settings.json")
+        claude["apiKeyHelper"] = key_command
+        claude_env = claude.setdefault("env", {})
+        for field in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+            claude_env.pop(field, None)
+        claude_env.update({"ANTHROPIC_BASE_URL": base.removesuffix("/v1"),
+                           "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1",
+                           "CLAUDE_CODE_API_KEY_HELPER_TTL_MS": "30000"})
+        claude_models = sorted(name for name in standard if "claude" in name.lower())
+        # Claude Code is a client, not a requirement for Anthropic-only inference.
+        # If this gateway advertises no Claude models, use its available default
+        # through /v1/messages instead of the CLI's unsupported built-in Opus ID.
+        choices = claude_models or sorted(available)
+        fallback = next((n for n in claude_models if "sonnet" in n), default_model(available))
+        if claude.get("model") not in choices and claude.get("model") not in ("opus", "sonnet", "haiku"):
+            claude["model"] = fallback
+        claude["availableModels"] = choices
+        for family in ("opus", "sonnet", "haiku"):
+            matches = [name for name in claude_models if family in name.lower()]
+            claude_env["ANTHROPIC_DEFAULT_" + family.upper() + "_MODEL"] = matches[-1] if matches else fallback
+        if spec.get("mcp_servers"):
+            mcp = load(".claude.json")
+            mcp.setdefault("mcpServers", {}).update(spec["mcp_servers"])
     # Render now so malformed files/types fail before any existing configuration changes.
     return [(path, encode(document, kind), old) for path, document, old, kind in pending]
 
@@ -385,12 +455,11 @@ def reconcile(spec):
     home = Path(spec["home"])
     state = home / ".local/state/agent-proxy-config"
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with (state / "sync.lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with exclusive_lock(state / "sync.lock"):
         key, base = read_connection(spec["key_file"], spec["url_file"])
         cache_file = state / "catalogs.json"
         try:
-            previous_cache = json.loads(cache_file.read_text()) if cache_file.exists() else {}
+            previous_cache = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}
             if not isinstance(previous_cache, dict):
                 previous_cache = {}
         except (ValueError, UnicodeError):
@@ -416,7 +485,7 @@ def reconcile(spec):
         if any(snapshot(path) != old for path, _, old in pending):
             raise RuntimeError("Configuration changed concurrently; retry reconciliation")
         key_target = credential_path(spec, base)
-        if not key_target.exists() or key_target.read_text() != key:
+        if not key_target.exists() or key_target.read_text(encoding="utf-8") != key:
             atomic_write(key_target, key.encode())
         # Retire legacy shadow credentials before publishing a possibly new URL.
         # Failure leaves the prior client files in place and can be retried.
@@ -425,7 +494,7 @@ def reconcile(spec):
         for path, data, old in pending:
             # Trigger OpenCode's native config watcher on rotation even though its
             # {file:...} reference has not changed. Other clients reread the helper.
-            force_reload = key_changed and path == home / ".config/opencode/opencode.jsonc"
+            force_reload = key_changed and path.name in ("opencode.jsonc", "opencode.json")
             if old[1] == data and old[0] is None and not force_reload:
                 continue
             if old[1] is not None:
@@ -444,7 +513,7 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     try:
-        reconcile(json.loads(args.spec.read_text()))
+        reconcile(json.loads(args.spec.read_text(encoding="utf-8")))
     except Exception as error:
         # Never log provider bodies, auth exports, secret values, or subprocess stderr.
         print(f"Agent proxy configuration failed ({type(error).__name__}); existing files are preserved or retryable. "
