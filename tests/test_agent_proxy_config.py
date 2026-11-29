@@ -163,6 +163,14 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("mine", claude["mcpServers"])
         self.assertIn("projects", claude)
 
+    def test_codex_version_auto_uses_the_installed_cli(self):
+        self.spec["codex_version"] = "auto"
+        completed = Mock(stdout="codex-cli 0.172.0\n")
+        with patch.object(proxy.subprocess, "run", return_value=completed) as run:
+            raw = self.planned()[".codex/config.toml"].decode()
+        run.assert_called_once()
+        self.assertIn("client_version=0.172.0", raw)
+
     def test_client_subset_and_windows_key_reader(self):
         self.spec["clients"] = ["codex", "opencode"]
         self.spec["cat_executable"] = r"C:\Windows\System32\cmd.exe"

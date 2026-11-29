@@ -345,12 +345,36 @@ def opencode_config_path(home):
     return Path(".config/opencode/opencode.jsonc")
 
 
+def resolve_codex_version(spec):
+    """Return the Codex version whose native catalog this host should request.
+
+    NixOS passes an explicit version because the package is pinned. Portable
+    installers pass "auto" so an upgraded Codex asks for its own catalog shape.
+    """
+    version = spec.get("codex_version")
+    if version and version != "auto":
+        return version
+    try:
+        # npm installs Codex as a .cmd shim on Windows, which needs cmd.exe.
+        command = [os.environ.get("COMSPEC", "cmd.exe"), "/c", "codex", "--version"] if IS_WINDOWS \
+            else ["codex", "--version"]
+        result = subprocess.run(command, capture_output=True, text=True,
+                                timeout=60, check=True)
+    except (OSError, subprocess.SubprocessError):
+        raise RuntimeError("Codex version discovery failed; set codex_version in the spec") from None
+    tokens = result.stdout.strip().split()
+    if not tokens or not tokens[-1][0].isdigit():
+        raise RuntimeError("Codex version discovery returned no version")
+    return tokens[-1]
+
+
 def configure(spec, base, catalogs):
     """Stage every merge before writing; manage only the cliproxy connection and defaults."""
     home = Path(spec["home"])
     clients = set(spec.get("clients", ALL_CLIENTS))
     key_file = str(credential_path(spec, base))
     key_argv, key_command = key_reader(spec, key_file)
+    codex_version = resolve_codex_version(spec) if "codex" in clients else None
     standard, pi_models, opencode_models = build_models(catalogs)
     available = {m["id"] for m in pi_models}
     pending = []
@@ -376,7 +400,7 @@ def configure(spec, base, catalogs):
         for field in ("env_key", "experimental_bearer_token", "requires_openai_auth"):
             provider.pop(field, None)
         provider.update({"name": "CLI proxy", "base_url": base, "wire_api": "responses",
-                         "model_catalog_url": base + "/models?client_version=" + spec["codex_version"],
+                         "model_catalog_url": base + "/models?client_version=" + codex_version,
                          "auth": {"command": key_argv[0], "args": key_argv[1:],
                                   "refresh_interval_ms": 30000}})
         for name, server in spec.get("mcp_servers", {}).items():
@@ -457,6 +481,10 @@ def reconcile(spec):
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
     with exclusive_lock(state / "sync.lock"):
         key, base = read_connection(spec["key_file"], spec["url_file"])
+        # Resolve once so discovery and config agree, even after a Codex upgrade.
+        if "codex" in set(spec.get("clients", ALL_CLIENTS)):
+            spec = dict(spec)
+            spec["codex_version"] = resolve_codex_version(spec)
         cache_file = state / "catalogs.json"
         try:
             previous_cache = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}

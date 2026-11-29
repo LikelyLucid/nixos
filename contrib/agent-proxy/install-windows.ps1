@@ -77,16 +77,16 @@ foreach ($private in @($KeyFile, $urlFile, $spec)) {
 }
 
 # 4. Spec: everything the reconciler may touch, and nothing it may not.
+#    "auto" resolves the installed Codex version on every run.
 $codex = Get-Command codex -ErrorAction SilentlyContinue
 if (-not $codex) { throw "codex was not found on PATH; install it or pass a PATH that contains it" }
-$version = (& codex --version) -replace '^codex-cli\s+', ''
 $document = [ordered]@{
     home           = $HOME
     key_file       = $KeyFile
     url_file       = $urlFile
     cat_executable = Join-Path $env:SystemRoot 'System32\cmd.exe'
     cat_args       = @('/c', 'type')
-    codex_version  = $version.Trim()
+    codex_version  = 'auto'
     clients        = @($Clients.Split(',') | Where-Object { $_ })
 }
 $document | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 -Path $spec

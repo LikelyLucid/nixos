@@ -24,6 +24,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 command -v git >/dev/null || die "git is required"
 command -v python3 >/dev/null || die "python3 is required"
 command -v systemctl >/dev/null || die "systemd user manager is required"
+command -v codex >/dev/null || die "codex was not found on PATH; install it or pass a PATH that contains it"
 
 # 1. Checkout the repository that owns the reconciler and the model mapping.
 if [ -d "$checkout/.git" ]; then
@@ -73,8 +74,8 @@ printf '%s\n' "$base_url" > "$url_file"
 chmod 600 "$url_file"
 
 # 4. Spec: everything the reconciler may touch, and nothing it may not.
-codex_version=$(codex --version 2>/dev/null | awk '{print $NF}' || true)
-[ -n "$codex_version" ] || die "codex was not found on PATH; install it or pass a PATH that contains it"
+#    "auto" resolves the installed Codex version on every run.
+codex_version=auto
 python3 - "$spec" "$HOME" "$key_file" "$url_file" "$codex_version" "$clients" <<'PY'
 import json, sys
 path, home, key, url, version, clients = sys.argv[1:]
