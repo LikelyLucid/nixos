@@ -103,12 +103,61 @@ $pull = if ($NoSync) { 'rem sync disabled' } else { "git -C `"$Checkout`" pull -
 ) | Set-Content -Encoding ascii -Path $run
 
 $action = New-ScheduledTaskAction -Execute $run -WorkingDirectory $HOME
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-$repeat = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15) -RepetitionDuration (New-TimeSpan -Days 3650)
-$trigger.Repetition = $repeat.Repetition
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+$userId = "$env:USERDOMAIN\$env:USERNAME"
+# A repetition needs a StartBoundary, which the PowerShell cmdlets omit on a
+# logon trigger, so the task is registered from XML instead.
+$xml = @"
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>Reconcile native AI agent configuration from the CLI proxy endpoint</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <UserId>$userId</UserId>
+      <Repetition>
+        <Interval>PT15M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>$userId</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdleEnd>false</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>true</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT10M</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>$run</Command>
+      <WorkingDirectory>$HOME</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+"@
 try {
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Description 'Reconcile native AI agent configuration from the CLI proxy endpoint' -Force | Out-Null
+    Register-ScheduledTask -TaskName $taskName -Xml $xml -Force | Out-Null
 } catch {
     # Registering without elevation is not always allowed; schtasks creates a user task.
     Say "falling back to schtasks: $($_.Exception.Message)"
