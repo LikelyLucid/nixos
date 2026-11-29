@@ -70,9 +70,10 @@ if (-not (Test-Path $KeyFile) -or -not (Get-Item $KeyFile).Length) {
 Set-Content -NoNewline -Encoding ascii -Path $urlFile -Value ($BaseUrl.Trim() + "`n")
 
 # Profile directories inherit a user-only ACL; remove inherited access explicitly.
-foreach ($private in @($KeyFile, $urlFile, $spec)) {
+# Full control stays with this user so a rotation can replace the key in place.
+foreach ($private in @($KeyFile, $urlFile)) {
     if (Test-Path $private) {
-        & icacls.exe $private /inheritance:r /grant:r "$($env:USERNAME):R" | Out-Null
+        & icacls.exe $private /inheritance:r /grant:r "$($env:USERNAME):F" | Out-Null
     }
 }
 
@@ -89,8 +90,7 @@ $document = [ordered]@{
     codex_version  = 'auto'
     clients        = @($Clients.Split(',') | Where-Object { $_ })
 }
-$document | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 -Path $spec
-& icacls.exe $spec /inheritance:r /grant:r "$($env:USERNAME):R" | Out-Null
+$document | ConvertTo-Json -Depth 4 | Set-Content -Encoding ascii -Path $spec
 
 # 5. Scheduled task: run at logon and every 15 minutes afterwards.
 #    The wrapper keeps the task action stable if paths change later.

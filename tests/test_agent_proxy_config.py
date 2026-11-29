@@ -163,6 +163,14 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("mine", claude["mcpServers"])
         self.assertIn("projects", claude)
 
+    def test_utf8_bom_documents_are_accepted(self):
+        # Windows editors and PowerShell 5.1 add a BOM to UTF-8 files.
+        (self.home / ".config/opencode").mkdir(parents=True)
+        (self.home / ".config/opencode/opencode.json").write_bytes(
+            '\ufeff{"providers":{"other":{"name":"Keep"}}}'.encode("utf-8"))
+        document = json.loads(self.planned()[".config/opencode/opencode.json"])
+        self.assertIn("other", document["providers"])
+
     def test_codex_version_auto_uses_the_installed_cli(self):
         self.spec["codex_version"] = "auto"
         completed = Mock(stdout="codex-cli 0.172.0\n")

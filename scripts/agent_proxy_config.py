@@ -36,7 +36,7 @@ def read_private(path):
     # Windows has no owner/group/other mode bits; profile ACLs carry the restriction.
     if not stat.S_ISREG(info.st_mode) or (not IS_WINDOWS and info.st_mode & 0o077):
         raise ValueError("Secret must be a private regular file")
-    value = path.read_text(encoding="utf-8").strip()
+    value = path.read_text(encoding="utf-8-sig").strip()
     if not value or any(c.isspace() for c in value):
         raise ValueError("Secret must contain one nonempty value")
     return value
@@ -103,9 +103,9 @@ def read_document(path, kind="json", seed=None):
     if raw is None and seed and Path(seed).exists():
         raw = Path(seed).read_bytes()
     if kind == "toml":
-        document = tomlkit.parse(raw.decode("utf-8")) if raw else tomlkit.document()
+        document = tomlkit.parse(raw.decode("utf-8-sig")) if raw else tomlkit.document()
     else:
-        document = json5.loads(raw.decode("utf-8"), allow_duplicate_keys=False) if raw else {}
+        document = json5.loads(raw.decode("utf-8-sig"), allow_duplicate_keys=False) if raw else {}
     if not isinstance(document, dict):
         # TOMLDocument is a dict subclass.
         raise ValueError("Configuration must be an object")
@@ -487,7 +487,7 @@ def reconcile(spec):
             spec["codex_version"] = resolve_codex_version(spec)
         cache_file = state / "catalogs.json"
         try:
-            previous_cache = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}
+            previous_cache = json.loads(cache_file.read_text(encoding="utf-8-sig")) if cache_file.exists() else {}
             if not isinstance(previous_cache, dict):
                 previous_cache = {}
         except (ValueError, UnicodeError):
@@ -513,7 +513,7 @@ def reconcile(spec):
         if any(snapshot(path) != old for path, _, old in pending):
             raise RuntimeError("Configuration changed concurrently; retry reconciliation")
         key_target = credential_path(spec, base)
-        if not key_target.exists() or key_target.read_text(encoding="utf-8") != key:
+        if not key_target.exists() or key_target.read_text(encoding="utf-8-sig") != key:
             atomic_write(key_target, key.encode())
         # Retire legacy shadow credentials before publishing a possibly new URL.
         # Failure leaves the prior client files in place and can be retried.
@@ -541,7 +541,7 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     try:
-        reconcile(json.loads(args.spec.read_text(encoding="utf-8")))
+        reconcile(json.loads(args.spec.read_text(encoding="utf-8-sig")))
     except Exception as error:
         # Never log provider bodies, auth exports, secret values, or subprocess stderr.
         print(f"Agent proxy configuration failed ({type(error).__name__}); existing files are preserved or retryable. "
