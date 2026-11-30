@@ -47,16 +47,18 @@
         autostart = true;
         # Annotate: F9 records the screen while you draw and talk, writes the
         # capture bundle, and transcribes the narration with the local model.
+        # Keys keep their literal dots, as `hex settings list` names them;
+        # an unquoted `capture.enabled` would nest and `settings apply` rejects it.
         settings = {
-          capture.enabled = true;
-          capture.hotkey = "f9";
-          capture.transcriber = "parakeet";
-          capture.media_days = 7;
-          capture.bundle_days = 30;
-          capture.show_overlays_in_recordings = false;
-          labs.copy_capture_zip = true;
-          labs.skip_pauses = true;
-          labs.filler_words = true;
+          "capture.enabled" = true;
+          "capture.hotkey" = "f9";
+          "capture.transcriber" = "parakeet";
+          "capture.media_days" = 7;
+          "capture.bundle_days" = 30;
+          "capture.show_overlays_in_recordings" = false;
+          "labs.copy_capture_zip" = true;
+          "labs.skip_pauses" = true;
+          "labs.filler_words" = true;
         };
       };
 
