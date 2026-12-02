@@ -8,7 +8,9 @@ description: Use Browse MCP or CLI for web navigation, forms, user handoff, and 
 Prefer Browse MCP when configured. Call `status`, choose the requested connected
 browser profile, and open a task tab with `navigate` or `tabs`. Pass the tab ID to
 each call. Take a fresh `snapshot` after navigation or UI changes before acting on
-element refs. Close the tabs you opened when finished.
+element refs. If MCP exposes only `execute`, `status`, and `tabs`, use
+`snapshot()` and the page helpers inside `execute`. Close the tabs you opened
+when finished.
 
 For shell use, run `browse status` and `browse tools`, then check
 `browse <tool> --help` for flags. The CLI connects to its local relay. If the

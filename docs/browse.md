@@ -9,7 +9,9 @@ paired Chromium profile. For shell scripts or clients without MCP, use the
 Call Browse MCP `status` to list connected profiles and get the browser ID.
 Pass the ID as `browser` to `navigate` or `tabs` with `action: "new"`. Keep the
 returned tab ID and pass it to each subsequent call. Take a fresh snapshot
-before using element refs after navigation or a page change.
+before using element refs after navigation or a page change. If MCP lists only
+`execute`, `status`, and `tabs`, run other operations inside `execute`. For
+example, call `snapshot()` or return `await page.screenshot()`.
 
 The CLI follows the same workflow. Substitute the browser ID from
 `browse status`.
