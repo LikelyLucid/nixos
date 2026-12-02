@@ -35,13 +35,9 @@
               command = "${(getSystem pkgs.stdenv.hostPlatform.system).packages.cua}/bin/cua";
               args = [ "mcp" ];
             };
-            agent-browser = {
-              command = "${(getSystem pkgs.stdenv.hostPlatform.system).packages.agent-browser-headless}/bin/agent-browser";
-              args = [
-                "mcp"
-                "--tools"
-                "all"
-              ];
+            browse = {
+              command = "${config.users.users.lucid.home}/.local/bin/browse";
+              args = [ "mcp" ];
             };
           };
         }

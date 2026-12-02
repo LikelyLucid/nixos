@@ -176,12 +176,8 @@ another computer still follows the Cua account's grants and device approval.
 
 ## Browser automation
 
-Both desktop and server profiles install agent-browser and Chromium. The server
-uses system Chromium in headless mode, without a desktop session or a browser
-download step. Codex, Claude Code and OpenCode receive its MCP server alongside
-Cua; Pi receives the agent-browser skill in its isolated server agent directory.
-The desktop keeps its existing browser integration and dashboard.
-
-Browser sessions are isolated per agent or thread through the existing session
-wrapper. Explicit `agent-browser --session <name>` still selects a named session.
-Close unused sessions with `agent-browser close`.
+The agent server registers Browse MCP for Codex, OpenCode, and Claude Code
+through its native client configuration. It runs the server user's installed
+`~/.local/bin/browse mcp` against the shared relay. Desktop clients use their
+existing Browse MCP setup. Use the [Browse guide](browse.md) to select a paired
+profile and open a task tab.

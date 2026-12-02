@@ -118,11 +118,10 @@ Hokum owns `org.freedesktop.Notifications`. Press `Super + N`, choose
 See [Notifications](docs/notifications.md) for the service, the wallust theme,
 Do not disturb and dismissing cards.
 
-## Agent browsers
+## Browser automation
 
-Agents use separate Chromium sessions with a dashboard at http://localhost:4848.
-Open **Agent Browser Dashboard** from the application launcher to watch or help.
-See [Use agent browsers](docs/agent-browser.md) for session isolation and handoff.
+Use Browse to drive a paired Chromium profile through MCP or the CLI. See
+[Use Browse](docs/browse.md) for profile selection, tab ownership, and handoff.
 
 Cua Spaces provides separate Linux desktops for agents through rootless Podman.
 See [Cua Spaces](docs/cua-spaces.md) for the app, CLI, and first-run setup.
