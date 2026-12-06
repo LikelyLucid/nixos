@@ -77,12 +77,18 @@
             doCheck = false;
           };
 
-          cua-driver = import "${inputs.cua-driver}/nix/cua-driver/package.nix" {
-            pkgs = prev;
-            # Keep sibling path dependencies (e.g. cua-telemetry) in the source tree.
-            src = "${inputs.cua-driver}/libs";
-            sourceSubdir = "cua-driver/rust";
-          };
+          cua-driver =
+            (import "${inputs.cua-driver}/nix/cua-driver/package.nix" {
+              pkgs = prev;
+              # Keep sibling path dependencies (e.g. cua-telemetry) in the source tree.
+              src = "${inputs.cua-driver}/libs";
+              sourceSubdir = "cua-driver/rust";
+            }).overrideAttrs
+              (old: {
+                # zstd-sys is built through pkg-config in this release; upstream's
+                # buildInputs list does not carry libzstd yet.
+                buildInputs = (old.buildInputs or [ ]) ++ [ prev.zstd ];
+              });
         }
       )
     ];

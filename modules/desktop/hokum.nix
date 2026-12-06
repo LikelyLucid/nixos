@@ -6,11 +6,11 @@
       # Hokum ships prebuilt desktop builds; there is no upstream nixpkgs package.
       packages.hokum = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
         pname = "hokum";
-        version = "0.1.2";
+        version = "0.1.3";
 
         src = pkgs.fetchurl {
           url = "https://github.com/anomalyco/hokum/releases/download/v${finalAttrs.version}/hokum-${finalAttrs.version}-linux-x64";
-          hash = "sha256-DF2utluXTttvheOFSjPhcpRwwCG85dg8agSEuYfE/f4=";
+          hash = "sha256-4AyMbr0M+3xT1TXW+rfsAsL0K7JMQFfBePggElMnbUU=";
         };
 
         dontUnpack = true;
