@@ -65,7 +65,7 @@ After that incident, the three capabilities it should have first are:
 | P0 | Trusted-network/service policy | Very high | Medium | Decide which services need LAN versus Tailscale |
 | P0 | Safe update, CI, and rollback preview pipeline | High | Medium | Decide local-only vs hosted CI/update proposals |
 | P1 | Health Center 2.0 with persistent alerts | High | Medium | Backup/update status producers |
-| P1 | Activity and docking profiles | High | Medium | Define desired work/study/mobile/presentation states |
+| P1 | Activity and docking profiles | High | Medium | Define desired work/mobile/presentation states |
 | P1 | Rootless Podman development runtime | High | Small-Medium | Validate project compatibility |
 | P1 | Laptop power safety: travel charge, adaptive brightness, low-battery guard | High | Medium | Narrow privileged action boundary and ALS tuning |
 | P2 | Native-Wayland recording workflow | Medium | Small | Choose lightweight recorder versus OBS |
@@ -200,7 +200,6 @@ After that incident, the three capabilities it should have first are:
 
 **Candidate profiles to confirm:**
 - Work/agent: external display layout, persistent agent workspace, Herdr/Hermes/Helium placement, balanced or performance power.
-- Study: Obsidian/Zotero/R workspace and calendar focus.
 - Mobile/travel: internal display, power saver, direct network route, conservative background work.
 - Presentation: external display, notifications suppressed, sleep inhibited, no private popups.
 
@@ -314,12 +313,12 @@ After that incident, the three capabilities it should have first are:
 
 ### Feature 11: Capture-to-knowledge pipeline
 
-**Outcome:** An explicit action turns a selected screenshot or clipboard item into annotated/OCR Markdown with source metadata, routed to Obsidian and optionally linked to Zotero.
+**Outcome:** An explicit action turns a selected screenshot or clipboard item into annotated/OCR Markdown with source metadata, routed to Obsidian.
 
 **Scope:**
 - Reuse the current screenshot/annotation and clipboard workflows; do not add ambient capture.
 - Prompt for destination and retention before writing to the vault.
-- Preserve source URL/window/time metadata where available, and support Zotero attachment/citation linking as an optional second step.
+- Preserve source URL/window/time metadata where available.
 - Implement only after Restic restore is proven, because it creates more irreplaceable personal knowledge state.
 
 ### Feature 12: Desktop privacy and accessibility profiles

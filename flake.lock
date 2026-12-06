@@ -701,22 +701,6 @@
         "type": "github"
       }
     },
-    "nixpkgs-zotero": {
-      "locked": {
-        "lastModified": 1788220737,
-        "narHash": "sha256-vyuU07zPsOLzjvvSGVfPqj5tQtflr+g/4np7UOYUUHM=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "2ad48bb4ab952d317de4a966aa0af5822c5d3d34",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "2ad48bb4ab952d317de4a966aa0af5822c5d3d34",
-        "type": "github"
-      }
-    },
     "nixpkgs_2": {
       "locked": {
         "lastModified": 1796122893,
@@ -934,7 +918,6 @@
         "nixos-hardware": "nixos-hardware",
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_4",
-        "nixpkgs-zotero": "nixpkgs-zotero",
         "nixvim": "nixvim",
         "omi": "omi",
         "pi": "pi",

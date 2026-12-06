@@ -3,9 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # Temporary Zotero 10 compatibility: it requires Firefox ESR 140.
-    # Remove when nixpkgs fixes https://github.com/NixOS/nixpkgs/issues/568692.
-    nixpkgs-zotero.url = "github:NixOS/nixpkgs/2ad48bb4ab952d317de4a966aa0af5822c5d3d34";
     nixos-hardware.url = "github:NixOS/nixos-hardware";
 
     disko = {
@@ -130,5 +127,9 @@
   };
 
   outputs =
-    inputs: inputs.flake-parts.lib.mkFlake { inherit inputs; } ((import inputs.import-tree) ./modules);
+    inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ ((import inputs.import-tree) ./modules) ];
+      systems = [ "x86_64-linux" ];
+    };
 }

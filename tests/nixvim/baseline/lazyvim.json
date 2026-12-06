@@ -1513,7 +1513,6 @@
   "plugins": [
     "CopilotChat.nvim",
     "LazyVim",
-    "R.nvim",
     "SchemaStore.nvim",
     "async.nvim",
     "blink-copilot",
@@ -1645,10 +1644,8 @@
     "printf",
     "python",
     "query",
-    "r",
     "rasi",
     "regex",
-    "rnoweb",
     "ron",
     "rst",
     "rust",

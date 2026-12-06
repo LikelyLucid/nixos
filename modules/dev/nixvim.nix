@@ -31,38 +31,6 @@
                   hash = "sha256-b7jE3tY+6nlbIFTuOxKz4w6jDw7hlyvgBYy0Jg6McAc=";
                 };
               };
-              r_nvim = pkgs.vimUtils.buildVimPlugin {
-                pname = "R.nvim";
-                version = "2026-07-13";
-                src = pkgs.fetchFromGitHub {
-                  owner = "R-nvim";
-                  repo = "R.nvim";
-                  rev = "43a8c4f1436d1563e033dd2cd4d2e5188109c9e2";
-                  hash = "sha256-wd/sFanVvq0LrIKPuT4faW/aEPwW/Dw+/180NE+7Ylc=";
-                };
-                postPatch = ''
-                  substituteInPlace lua/r/health.lua \
-                    --replace-fail \
-                      '    if vim.fn.executable("gcc") == 1 or vim.fn.executable("clang") == 1 then
-                          vim.health.ok("C compiler (`gcc` or `clang`) found.")
-                      else
-                          vim.health.error("C compiler (`gcc` or `clang`) not found.")
-                      end' \
-                      '    if vim.fn.executable("R") ~= 1 then
-                          vim.health.warn("R is unavailable; use the Nix R development shell for R.nvim.")
-                      elseif vim.fn.executable("gcc") == 1 or vim.fn.executable("clang") == 1 then
-                          vim.health.ok("C compiler (`gcc` or `clang`) found.")
-                      else
-                          vim.health.warn("C compiler (`gcc` or `clang`) not found.")
-                      end'
-                  substituteInPlace lua/r/health.lua \
-                    --replace-fail \
-                      '    check_lang()' \
-                      '    if vim.fn.executable("R") == 1 then
-                          check_lang()
-                      end'
-                '';
-              };
             in
             {
               nixpkgs = {
@@ -84,10 +52,7 @@
                 mapleader = " ";
                 maplocalleader = "\\";
                 mkdp_command_for_global = 1;
-                mkdp_filetypes = [
-                  "markdown"
-                  "rmd"
-                ];
+                mkdp_filetypes = [ "markdown" ];
               };
 
               opts = {
@@ -318,10 +283,8 @@
                     printf
                     python
                     query
-                    r
                     rasi
                     regex
-                    rnoweb
                     ron
                     rst
                     rust
@@ -394,22 +357,6 @@
                         workspace.checkThirdParty = false;
                       };
                     };
-                    r_language_server = {
-                      enable = true;
-                      package = null;
-                      cmd = [
-                        "R"
-                        "--no-echo"
-                        "-e"
-                        "languageserver::run()"
-                      ];
-                      rootMarkers = [
-                        "DESCRIPTION"
-                        "NAMESPACE"
-                        ".Rbuildignore"
-                        ".git"
-                      ];
-                    };
                     ruff = {
                       enable = true;
                       package = null;
@@ -441,7 +388,6 @@
 
               extraPlugins = with pkgs.vimPlugins; [
                 async_nvim
-                r_nvim
                 catppuccin-nvim
                 friendly-snippets
                 markdown-preview-nvim
@@ -495,9 +441,6 @@
         ];
       };
       nvim = configuration.config.build.package;
-      r_with_language_server = pkgs.rWrapper.override {
-        packages = [ pkgs.rPackages.languageserver ];
-      };
     in
     {
       checks.nvim = configuration.config.build.test;
@@ -507,16 +450,6 @@
         packages = [ nvim ];
         shellHook = ''
           echo "NixVim is available as nvim."
-        '';
-      };
-
-      devShells.nvim-r = pkgs.mkShell {
-        packages = [
-          nvim
-          r_with_language_server
-        ];
-        shellHook = ''
-          echo "NixVim, R, and the R language server are available as nvim and R."
         '';
       };
     };

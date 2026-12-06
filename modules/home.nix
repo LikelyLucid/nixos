@@ -129,12 +129,6 @@
         };
         nix-direnv.enable = true;
         silent = true;
-        stdlib = ''
-          # Auto-load R project shells — create .envrc in R project dirs:
-          #   echo 'use flake' > .envrc
-          #   direnv allow
-          # Then flake.nix in that dir should use pkgs.rWrapper + pkgs.rPackages
-        '';
       };
 
       ############################################

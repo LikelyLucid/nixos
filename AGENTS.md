@@ -95,9 +95,6 @@ static checks, then runs `nix flake check`.
 
 For WSL-only work, also evaluate or dry-run `nixosConfigurations.nixos-wsl`.
 
-The R workstation is available through `nix develop .#r` rather than the global
-Home Manager profile.
-
 ## Applying the configuration
 
 The agent shell runs with `NoNewPrivs: 1`, and every child process inherits it,

@@ -126,19 +126,6 @@ Use Browse to drive a paired Chromium profile through MCP or the CLI. See
 Cua Spaces provides separate Linux desktops for agents through rootless Podman.
 See [Cua Spaces](docs/cua-spaces.md) for the app, CLI, and first-run setup.
 
-## R workstation
-
-The R workstation is intentionally kept out of the global Home Manager profile
-to reduce normal system rebuilds. Enter it on demand:
-
-```bash
-nix develop .#r
-rstudio
-```
-
-For automatic project activation, add `use flake /home/lucid/nixos#r` to the
-project's `.envrc`, then run `direnv allow`.
-
 ## Validation
 
 The configured Git hooks automate validation:
