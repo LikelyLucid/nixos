@@ -884,8 +884,7 @@
         "pi": "pi",
         "pi-config": "pi-config",
         "sops-nix": "sops-nix",
-        "t3code": "t3code",
-        "zenBrowser": "zenBrowser"
+        "t3code": "t3code"
       }
     },
     "rust-overlay": {
@@ -1140,29 +1139,6 @@
       "original": {
         "owner": "pyproject-nix",
         "repo": "uv2nix",
-        "type": "github"
-      }
-    },
-    "zenBrowser": {
-      "inputs": {
-        "home-manager": [
-          "home-manager"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795908903,
-        "narHash": "sha256-NBAj12UPxwCzkGSbiAuIxVtQHJHPrgtuXhfHZwIU1HM=",
-        "owner": "0xc000022070",
-        "repo": "zen-browser-flake",
-        "rev": "ed08e41d9a627fa6cf1152533ce68bc396a9b984",
-        "type": "github"
-      },
-      "original": {
-        "owner": "0xc000022070",
-        "repo": "zen-browser-flake",
         "type": "github"
       }
     }
