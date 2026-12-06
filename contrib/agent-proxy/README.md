@@ -40,6 +40,9 @@ Both installers:
 4. Run `scripts/agent_proxy_config.py` once.
 5. Install the timer/scheduled task that repeats the run every 15 minutes.
    On Windows the task repeats from the install time and also runs at logon.
+   On Windows the task starts `run-hidden.vbs` through `wscript.exe`, so the
+   periodic run never opens a console window; each run logs to
+   `~/.local/share/agent-proxy/last-run.log`.
 
 The spec passes `codex_version: "auto"`, so the native catalog URL follows an
 upgraded Codex automatically. The proxy serves a Codex-native catalog only to
