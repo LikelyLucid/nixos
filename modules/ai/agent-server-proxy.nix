@@ -1,5 +1,4 @@
 {
-  inputs,
   getSystem,
   config,
   ...
@@ -13,7 +12,7 @@
       ...
     }:
     let
-      codex = inputs.codex-cli-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      codex = pkgs.codex-cli-native;
       opencode = (getSystem pkgs.stdenv.hostPlatform.system).packages.opencode-v2;
       python = pkgs.python3.withPackages (p: [
         p.json5

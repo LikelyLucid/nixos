@@ -11,6 +11,11 @@
         {
           helium = inputs.helium-browser.packages.${prev.stdenv.hostPlatform.system}.helium;
 
+          # The upstream recipe still calls this argument libz. Nixpkgs removed it.
+          codex-cli-native =
+            inputs.codex-cli-nix.packages.${prev.stdenv.hostPlatform.system}.default.override
+              { libz = prev.zlib; };
+
           pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
             (_python_final: python_prev: {
               nanoemoji = python_prev.nanoemoji.overrideAttrs {

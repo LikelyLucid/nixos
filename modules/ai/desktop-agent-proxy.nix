@@ -1,12 +1,10 @@
-{ inputs, ... }:
+{ ... }:
 {
   nixos.modules.artsxps =
     { pkgs, lib, ... }:
     {
       # Desktop and PATH use the same unwrapped native Codex executable/config.
-      programs.codexDesktopLinux.cliPackage =
-        lib.mkForce
-          inputs.codex-cli-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      programs.codexDesktopLinux.cliPackage = lib.mkForce pkgs.codex-cli-native;
       sops.secrets = {
         agent-proxy-api-key = {
           sopsFile = ../../secrets/agent-server.yaml;

@@ -3,7 +3,7 @@
   nixos.modules.desktop =
     { pkgs, ... }:
     let
-      codex_cli = inputs.codex-cli-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      codex_cli = pkgs.codex-cli-native;
     in
     {
       imports = [ inputs.codex-desktop-linux.nixosModules.default ];
