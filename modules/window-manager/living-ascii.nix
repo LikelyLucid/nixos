@@ -4,6 +4,16 @@
     { lib, pkgs, ... }:
     let
       assets = ./living-ascii;
+      has_viewsonic = pkgs.writeShellApplication {
+        name = "living-ascii-has-viewsonic";
+        runtimeInputs = [
+          pkgs.hyprland
+          pkgs.jq
+        ];
+        text = ''
+          hyprctl -j monitors | jq -e 'any(.[]; .name == "DP-2")' >/dev/null
+        '';
+      };
       theme = pkgs.writeShellApplication {
         name = "living-ascii-theme";
         runtimeInputs = [
@@ -36,7 +46,7 @@
         Service = {
           RuntimeDirectory = "living-ascii-wallpaper";
           Environment = "LIBVA_DRIVERS_PATH=/run/opengl-driver/lib/dri";
-          ExecCondition = "${pkgs.bash}/bin/bash -c '${pkgs.hyprland}/bin/hyprctl -j monitors | ${pkgs.jq}/bin/jq -e \"any(.[]; .name == \\\"DP-2\\\")\"'";
+          ExecCondition = "${has_viewsonic}/bin/living-ascii-has-viewsonic";
           ExecStartPre = "${theme}/bin/living-ascii-theme apply";
           ExecStart = "${pkgs.mpvpaper}/bin/mpvpaper -p -a full -l bottom -o 'no-config no-audio loop-file=inf hwdec=vaapi cache=no' DP-2 ${assets}/grass-ascii.mp4";
           ExecStopPost = "${theme}/bin/living-ascii-theme restore";
