@@ -37,7 +37,7 @@
           RuntimeDirectory = "living-ascii-wallpaper";
           Environment = "LIBVA_DRIVERS_PATH=/run/opengl-driver/lib/dri";
           ExecStartPre = "${theme}/bin/living-ascii-theme apply";
-          ExecStart = "${pkgs.mpvpaper}/bin/mpvpaper -p -a full -l bottom -o 'no-config no-audio loop-file=inf hwdec=vaapi cache=no' '*' ${assets}/grass-ascii.mp4";
+          ExecStart = "${pkgs.mpvpaper}/bin/mpvpaper -p -a full -l bottom -o 'no-config no-audio loop-file=inf hwdec=vaapi cache=no panscan=1' '*' ${assets}/grass-ascii.mp4";
           ExecStopPost = "${theme}/bin/living-ascii-theme restore";
         };
       };
