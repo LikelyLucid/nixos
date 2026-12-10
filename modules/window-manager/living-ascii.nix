@@ -4,16 +4,6 @@
     { lib, pkgs, ... }:
     let
       assets = ./living-ascii;
-      has_viewsonic = pkgs.writeShellApplication {
-        name = "living-ascii-has-viewsonic";
-        runtimeInputs = [
-          pkgs.hyprland
-          pkgs.jq
-        ];
-        text = ''
-          hyprctl -j monitors | jq -e 'any(.[]; .name == "DP-2")' >/dev/null
-        '';
-      };
       theme = pkgs.writeShellApplication {
         name = "living-ascii-theme";
         runtimeInputs = [
@@ -35,7 +25,7 @@
 
       systemd.user.services.living-ascii-wallpaper = {
         Unit = {
-          Description = "Living ASCII wallpaper on the ViewSonic";
+          Description = "Living ASCII wallpaper on connected displays";
           PartOf = [ "graphical-session.target" ];
           After = [
             "graphical-session.target"
@@ -46,9 +36,8 @@
         Service = {
           RuntimeDirectory = "living-ascii-wallpaper";
           Environment = "LIBVA_DRIVERS_PATH=/run/opengl-driver/lib/dri";
-          ExecCondition = "${has_viewsonic}/bin/living-ascii-has-viewsonic";
           ExecStartPre = "${theme}/bin/living-ascii-theme apply";
-          ExecStart = "${pkgs.mpvpaper}/bin/mpvpaper -p -a full -l bottom -o 'no-config no-audio loop-file=inf hwdec=vaapi cache=no' DP-2 ${assets}/grass-ascii.mp4";
+          ExecStart = "${pkgs.mpvpaper}/bin/mpvpaper -p -a full -l bottom -o 'no-config no-audio loop-file=inf hwdec=vaapi cache=no' '*' ${assets}/grass-ascii.mp4";
           ExecStopPost = "${theme}/bin/living-ascii-theme restore";
         };
       };
