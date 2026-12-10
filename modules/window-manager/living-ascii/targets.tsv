@@ -1,0 +1,11 @@
+ghostty	.config/ghostty/colors.conf
+neovim_vim	.cache/wal/colors-wal.vim
+neovim_lua	.cache/wal/wallust.nvim.lua
+nemo	.config/gtk-3.0/nemo.css
+swayosd	.config/swayosd/style.css
+hyprland	.config/hypr/wallust-colors.conf
+hyprlock	.config/hypr/wallust-hyprlock.conf
+tmux	.config/tmux/wallust.conf
+yazi	.config/yazi/theme.toml
+gtk3	.config/gtk-3.0/colors.css
+gtk4	.config/gtk-4.0/colors.css

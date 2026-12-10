@@ -162,7 +162,7 @@
           -- portals, Hex's paste helpers and its HUD see the live session
           -- rather than whatever an earlier session left behind.
           hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE XDG_RUNTIME_DIR")
-          hl.exec_cmd("~/.config/hypr/scripts/wallust-apply.sh")
+          hl.exec_cmd("~/.config/hypr/scripts/wallust-apply.sh --startup")
         end)
 
         hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))

@@ -1,0 +1,82 @@
+/* Nemo - Wallust Generated Theme */
+/* https://github.com/explosion-mental/wallust */
+
+.nemo-window .sidebar {
+    background-color: #3B3E3B;
+}
+
+.nemo-window .sidebar .view:not(:selected) {
+    color: #F7F8E1;
+    background-color: transparent;
+}
+
+.nemo-window .sidebar .view:selected {
+    background-color: #ECEDCB;
+    color: #111411;
+}
+
+.nemo-window .sidebar .view:hover {
+    background-color: #A5A68E;
+}
+
+.nemo-window .view {
+    background-color: #111411;
+    color: #F7F8E1;
+}
+
+.nemo-window .view:selected {
+    background-color: #ECEDCB;
+    color: #111411;
+}
+
+.nemo-window .view:hover {
+    background-color: #A5A68E;
+}
+
+.nemo-window .primary-toolbar {
+    background-color: #3B3E3B;
+    color: #F7F8E1;
+    border-bottom: 1px solid #A5A68E;
+}
+
+.nemo-window .primary-toolbar button {
+    background-color: transparent;
+    color: #F7F8E1;
+    border: 1px solid transparent;
+}
+
+.nemo-window .primary-toolbar button:hover {
+    background-color: #A5A68E;
+    border-color: #A5A68E;
+}
+
+.nemo-window .primary-toolbar button:checked {
+    background-color: #ECEDCB;
+    color: #111411;
+}
+
+.nemo-window .path-bar button {
+    background-color: transparent;
+    color: #F7F8E1;
+    border: 1px solid transparent;
+}
+
+.nemo-window .path-bar button:hover {
+    background-color: #A5A68E;
+    border-color: #A5A68E;
+}
+
+.nemo-window .path-bar button:checked {
+    background-color: #ECEDCB;
+    color: #111411;
+}
+
+.nemo-window .nemo-cluebar {
+    background-color: #3B3E3B;
+    color: #F7F8E1;
+    border-top: 1px solid #A5A68E;
+}
+
+.nemo-window .nemo-inactive-pane .view {
+    background-color: #A5A68E;
+}
