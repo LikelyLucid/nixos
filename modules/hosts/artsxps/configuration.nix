@@ -300,6 +300,13 @@
       # SSD TRIM
       services.fstrim.enable = true;
 
+      # Reclaim unreferenced store paths if a build is running low on disk.
+      # Profile generations and other GC roots stay intact.
+      nix.settings = {
+        min-free = 20 * 1024 * 1024 * 1024;
+        max-free = 35 * 1024 * 1024 * 1024;
+      };
+
       # Spread hardware IRQs across all CPU cores
       services.irqbalance.enable = true;
 

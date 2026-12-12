@@ -167,21 +167,28 @@ a commit. Install the hooks in a new clone with:
 scripts/install-git-hooks.sh
 ```
 
-The architecture checker is also available directly:
+Run `nix fmt` to format Nix files with the formatter pinned by the flake.
+To check formatting without changing files, run the sandboxed repository check.
+It also checks dendritic structure, Statix findings, and dead code:
 
 ```bash
-scripts/check-dendritic.py .
+nix build --no-link .#checks.x86_64-linux.repository
 ```
 
-Run the full checks manually before applying changes:
+Nix can reuse the result when only files outside the check's inputs change.
+The check reads Nix files, the dendritic policy and checker, and Statix settings.
+
+Run `nix develop .#validation` for a shell with the pinned validation tools.
+Run the full flake checks and build the host before applying changes:
 
 ```bash
-nixfmt --check $(find . -type f -name '*.nix' -not -path './.git/*')
-statix check .
-deadnix --fail .
 nix flake check --no-warn-dirty
-sudo nixos-rebuild build --flake /home/lucid/nixos#artsxps
+nix build --no-link .#nixosConfigurations.artsxps.config.system.build.toplevel
 ```
+
+On `artsxps`, Nix starts garbage collection during builds if free store space
+drops below 20 GiB. It tries to recover to 35 GiB and leaves profile generations
+and other GC roots in place. The weekly cleanup still handles generation retention.
 
 Apply the main system after committing and pushing:
 
