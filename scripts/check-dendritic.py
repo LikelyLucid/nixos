@@ -222,9 +222,11 @@ def iter_nix_files(root: Path) -> list[Path]:
     return sorted(files)
 
 
-def parse_nix(path: Path, relative: str) -> list[Finding]:
+def parse_nix_files(root: Path, paths: list[Path]) -> list[Finding]:
+    if not paths:
+        return []
     result = subprocess.run(
-        ["nix-instantiate", "--parse", str(path)],
+        ["nix-instantiate", "--parse", *paths],
         check=False,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -232,8 +234,18 @@ def parse_nix(path: Path, relative: str) -> list[Finding]:
     )
     if result.returncode == 0:
         return []
-    message = result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "Nix parse failed"
-    return [Finding(relative, 1, message)]
+
+    # Nix stops at the first error. Split failing batches to report every
+    # broken file while paying for just one process on a clean tree.
+    if len(paths) > 1:
+        middle = len(paths) // 2
+        return parse_nix_files(root, paths[:middle]) + parse_nix_files(root, paths[middle:])
+
+    location = re.search(r":(\d+):\d+:", result.stderr)
+    line = int(location.group(1)) if location else 1
+    error = re.search(r"^error: (.+)", result.stderr, re.MULTILINE)
+    message = error.group(1) if error else result.stderr.strip() or "Nix parse failed"
+    return [Finding(paths[0].relative_to(root).as_posix(), line, message)]
 
 
 def validate_assignment(
@@ -334,10 +346,11 @@ def validate_repository(root: Path, *, parse: bool = True) -> list[Finding]:
         if not relative.startswith("modules/"):
             findings.append(Finding(relative, 1, "Nix files must live under modules/; flake.nix is the only exception"))
 
+    if parse:
+        findings.extend(parse_nix_files(root, nix_files))
+
     for path in nix_files:
         relative = path.relative_to(root).as_posix()
-        if parse:
-            findings.extend(parse_nix(path, relative))
         if relative.startswith("modules/"):
             findings.extend(validate_module(path, root, policy))
 

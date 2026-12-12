@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -38,6 +39,20 @@ class DendriticPolicyTests(unittest.TestCase):
 
     def messages(self) -> list[str]:
         return [finding.message for finding in CHECKER.validate_repository(self.root, parse=False)]
+
+    @unittest.skipUnless(shutil.which("nix-instantiate"), "requires Nix")
+    def test_reports_each_syntax_error_after_a_valid_file(self) -> None:
+        invalid = "{ ... }:\n{\n  nixos.modules.common = ;\n}\n"
+        self.write("modules/first.nix", invalid)
+        self.write("modules/last.nix", invalid)
+
+        findings = CHECKER.validate_repository(self.root)
+        self.assertEqual(
+            [("modules/first.nix", 3), ("modules/last.nix", 3)],
+            [(finding.path, finding.line) for finding in findings],
+        )
+        for finding in findings:
+            self.assertIn("syntax error", finding.message)
 
     def test_accepts_declared_deferred_group_and_masks_literals(self) -> None:
         self.write(
