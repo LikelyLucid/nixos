@@ -7,9 +7,20 @@
   perSystem =
     { pkgs, ... }:
     let
-      electron = pkgs.electron_39.overrideAttrs (_old: {
-        meta.knownVulnerabilities = [ ];
-      });
+      # Match desktop/windows/pnpm-lock.yaml when rebuilding better-sqlite3.
+      # Nixpkgs dropped the electron_39 alias. Keep its binary and headers
+      # together until Omi moves off Electron 39 (hashes from nixpkgs 78cc855).
+      mk_electron = pkgs.callPackage (
+        pkgs.path + "/pkgs/development/tools/electron/binary/generic.nix"
+      ) { };
+      electron =
+        (mk_electron "39.8.10" {
+          x86_64-linux = "92e8b031fa5327c78a972279fd75fc8503fcd1773401809f4557e4de583eabd1";
+          headers = "0sb9biq3z92f32dklisiax9pk5kj8yhwvihchcsp6v4vag7jx45v";
+        }).overrideAttrs
+          (_old: {
+            meta.knownVulnerabilities = [ ];
+          });
       omi = pkgs.stdenv.mkDerivation (final_attrs: {
         pname = "omi";
         version = "1.0.16-unstable-2026-07-26";
