@@ -6,17 +6,36 @@ This flake provides these systems:
 - `nixos-wsl` — the WSL development environment
 - `generic` — a hardware-neutral base for new NixOS installations
 - `agent-server` — a headless physical server for coding agents, T3 Code and Tailscale SSH
+- `artslaptop` — the agent server configuration with laptop hardware and Wi-Fi
 
 See [Coding agent server](docs/agent-server.md) for hardware preparation,
 tailnet enrollment, private proxy credentials and model discovery.
 
-It uses the [dendritic pattern](https://github.com/mightyiam/dendritic): every
-Nix file except `flake.nix` is a top-level flake-parts module. Feature files
+## Where to edit
+
+| Change | Source |
+| --- | --- |
+| Install packages | [All hosts](modules/home.nix) · [Desktop](modules/home/desktop.nix) · [Desktop utilities](modules/desktop/utilities.nix) |
+| Change shell aliases or the rebuild path | [Zsh](modules/dev/zsh.nix) · [`programs.nh.flake`](modules/system/base.nix) |
+| Adjust windows, animations or shortcuts | [Hyprland Lua](modules/window-manager/hyprland.lua) · [Super + / cheatsheet](modules/window-manager/hyprland-config.nix) · [Hex shortcuts](modules/audio/hex.nix) |
+| Add a Super + X menu item | [Rofi labels and actions](modules/window-manager/rofi-system.nix) |
+| Set default apps | [Folders, text and archives](modules/desktop/file-associations.nix) · [Media](modules/media/viewers.nix) · [Browser](modules/browsers/helium.nix) · [Office and PDF](modules/office/craft-office.nix) |
+| Change fonts, cursor or terminal | [Desktop theme](modules/appearance/desktop-theme.nix) · [Ghostty](modules/desktop/ghostty.nix) |
+| Adjust wallpaper, locking or sleep | [Wallpaper and lock screen](modules/window-manager/wallpaper.nix) · [Living ASCII](modules/window-manager/living-ascii.nix) · [Idle timers](modules/window-manager/idle.nix) |
+| Configure devices and sync | [Bluetooth](modules/hardware/bluetooth.nix) · [KDE Connect](modules/networking/kde-connect.nix) · [Syncthing](modules/networking/syncthing.nix) |
+| Change a single machine | [Host configurations](modules/hosts) |
+
+Run `scripts/check-dendritic.py .` for quick syntax and module checks.
+For a new file, run `git add -N path/to/file` so Git-backed flake evaluations
+can see it. Follow [Validation](#validation) before applying a change.
+
+## Architecture
+
+The flake follows the [dendritic pattern](https://github.com/mightyiam/dendritic).
+Every Nix file under `modules/` is a top-level flake-parts module. Feature files
 contribute deferred NixOS or Home Manager modules, and host files compose those
 modules into complete systems. `dendritic-policy.json` is the strict allowlist
 for module groups, hosts, and approved repository-local option modules.
-
-## Architecture
 
 ```text
 flake.nix                       # Inputs and the flake-parts/import-tree entry point
@@ -25,11 +44,14 @@ modules/
 ├── home-manager.nix            # Nested Home Manager integration
 ├── home.nix                    # Shared lucid Home Manager configuration
 ├── home/
-│   ├── desktop.nix             # Desktop-only Home Manager configuration
+│   ├── desktop.nix             # Desktop package list
+│   ├── agent-server.nix        # Agent server home configuration
 │   └── wsl.nix                 # WSL-only Home Manager configuration
 ├── overlays.nix                # Shared package overlays
 ├── sops.nix                    # sops-nix integration
 ├── hosts/
+│   ├── agent-server/           # Shared server settings and server hardware
+│   ├── artslaptop/             # Laptop hardware and host composition
 │   ├── artsxps/
 │   │   ├── configuration.nix   # artsxps module and host composition
 │   │   └── hardware.nix        # artsxps hardware contribution
@@ -49,17 +71,20 @@ module.
 
 | Group                         | Purpose                                   |
 | ----------------------------- | ----------------------------------------- |
-| `nixos.modules.common`        | Imported by both systems                  |
+| `nixos.modules.common`        | All hosts                                 |
 | `nixos.modules.desktop`       | Desktop NixOS features                    |
+| `nixos.modules.agent-server`  | Agent server and artslaptop               |
+| `nixos.modules.artslaptop`    | Laptop hardware and networking            |
 | `nixos.modules.artsxps`       | Machine-specific hardware and settings    |
 | `nixos.modules.generic`       | Hardware-neutral installation template    |
 | `nixos.modules.wsl`           | WSL-specific settings                     |
-| `homeManager.modules.common`  | Home configuration shared by both systems |
+| `homeManager.modules.common`  | Home configuration on all hosts           |
+| `homeManager.modules.agent-server` | Agent server and artslaptop           |
 | `homeManager.modules.desktop` | Desktop-only home configuration           |
 | `homeManager.modules.wsl`     | WSL-only home configuration               |
 
-Optional modules such as Firefox, Pandoc, and Plasma have their own names and
-are not imported by either host.
+Firefox, Pandoc and Plasma are optional groups. Import the group in the
+relevant host configuration to enable it.
 
 ## Extending the configuration
 

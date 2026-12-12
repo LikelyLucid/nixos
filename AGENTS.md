@@ -52,9 +52,10 @@ composition unless a module must be imported while disabled.
 - Keep one feature per file.
 - Keep file paths feature-oriented; do not organize files by module class.
 - Prefer a small deferred-module contribution over a new abstraction.
-- Edit the Nix module that generates a runtime config, not the generated file
-  under `~/.config`; Hyprland Lua and similar outputs are rebuilt from
-  `modules/`.
+- Edit the source under `modules/` for generated runtime configs. Home Manager
+  builds the Hyprland config from `modules/window-manager/hyprland.lua` through
+  `hyprland-config.nix`.
+  See [Where to edit](README.md#where-to-edit) for other desktop settings.
 - Preserve existing section comments when changing established modules.
 
 ## Adding a feature
