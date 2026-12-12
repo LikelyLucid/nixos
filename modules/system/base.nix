@@ -1,7 +1,7 @@
 { ... }:
 {
   nixos.modules.common =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
     {
       ############################################
       # NIX
@@ -34,7 +34,7 @@
         enable = true;
         clean.enable = true;
         clean.extraArgs = "--keep-since 5d --keep 5";
-        flake = "/home/lucid/nixos";
+        flake = "${config.users.users.lucid.home}/nixos";
       };
     };
 }

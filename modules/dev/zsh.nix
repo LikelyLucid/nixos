@@ -1,7 +1,15 @@
 { ... }:
 {
   homeManager.modules.common =
-    { pkgs, ... }:
+    {
+      lib,
+      osConfig,
+      pkgs,
+      ...
+    }:
+    let
+      flake = lib.escapeShellArg osConfig.programs.nh.flake;
+    in
     {
       ############################################
       # ZSH
@@ -20,11 +28,37 @@
         initContent = ''
           bindkey '^L' clear-screen
         '';
+
+        ############################################
+        # ZSH ALIASES for new tools
+        ############################################
         shellAliases = {
-          nix-build = "nh os build /home/lucid/nixos";
-          nix-switch = "nh os switch /home/lucid/nixos";
-          nix-test = "nh os test /home/lucid/nixos";
+          # NixOS
+          nix-build = "nh os build ${flake}";
+          nix-switch = "nh os switch ${flake}";
+          nix-test = "nh os test ${flake}";
+
+          # Enhanced CLI aliases
+          ls = "eza --icons --group-directories-first";
+          ll = "eza --icons --group-directories-first -la";
+          lt = "eza --icons --group-directories-first --tree";
+          cat = "bat --paging=never";
+          du = "dust";
+          df = "duf";
+          ps = "procs";
+          top = "btop";
           spt = "spotify_player";
+
+          # Git
+          ga = "git add";
+          gc = "git commit";
+          gp = "git push";
+          gl = "git log --oneline --graph";
+          gd = "git diff";
+          gds = "git diff --staged";
+
+          # AI tools
+          pi = "pi";
         };
       };
 

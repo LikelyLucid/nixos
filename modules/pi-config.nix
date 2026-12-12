@@ -1,23 +1,28 @@
 { ... }:
 {
   homeManager.modules.common =
-    { config, ... }:
+    { config, lib, ... }:
     let
-      cfg = "/home/lucid/pi-config";
-      mk_link = config.lib.file.mkOutOfStoreSymlink;
-    in
-    {
+      cfg = "${config.home.homeDirectory}/pi-config";
+      links = [
+        "AGENTS.md"
+        "settings.json"
+        "README.md"
+        "mcp.json"
+        "models.json"
+        "extensions"
+        "prompts"
+      ];
+
       # Symlink pi-config files to ~/.pi/agent/
       # Pi auto-discovers extensions under ~/.pi/agent/extensions/
       # Using absolute paths so edits in ~/pi-config/ are live immediately
-      home.file = {
-        ".pi/agent/AGENTS.md".source = mk_link "${cfg}/AGENTS.md";
-        ".pi/agent/settings.json".source = mk_link "${cfg}/settings.json";
-        ".pi/agent/README.md".source = mk_link "${cfg}/README.md";
-        ".pi/agent/mcp.json".source = mk_link "${cfg}/mcp.json";
-        ".pi/agent/models.json".source = mk_link "${cfg}/models.json";
-        ".pi/agent/extensions".source = mk_link "${cfg}/extensions";
-        ".pi/agent/prompts".source = mk_link "${cfg}/prompts";
+      link = name: {
+        ".pi/agent/${name}".source = config.lib.file.mkOutOfStoreSymlink "${cfg}/${name}";
+      };
+    in
+    {
+      home.file = lib.mergeAttrsList (map link links) // {
         ".pi/agent/themes/midnight-glass.json".source = ./pi-midnight-glass-theme.json;
       };
     };

@@ -2,15 +2,11 @@
 {
   homeManager.modules.common =
     { pkgs, ... }:
-    let
-      home_dir = "/home/lucid";
-    in
     {
       ############################################
       # USER DETAILS
       ############################################
-      home.username = "lucid";
-      home.homeDirectory = home_dir;
+      # Home Manager inherits the username and home directory from users.users.
 
       ############################################
       # SOPS
@@ -89,32 +85,6 @@
         dust # `du` replacement — disk usage visualised
         duf # `df` replacement — disk free with better output
       ];
-
-      ############################################
-      # ZSH ALIASES for new tools
-      ############################################
-      programs.zsh.shellAliases = {
-        # Enhanced CLI aliases
-        ls = "eza --icons --group-directories-first";
-        ll = "eza --icons --group-directories-first -la";
-        lt = "eza --icons --group-directories-first --tree";
-        cat = "bat --paging=never";
-        du = "dust";
-        df = "duf";
-        ps = "procs";
-        top = "btop";
-
-        # Git
-        ga = "git add";
-        gc = "git commit";
-        gp = "git push";
-        gl = "git log --oneline --graph";
-        gd = "git diff";
-        gds = "git diff --staged";
-
-        # AI tools
-        pi = "pi";
-      };
 
       ############################################
       # DIRENV (auto-load nix shells per project)

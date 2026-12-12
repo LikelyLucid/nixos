@@ -8,26 +8,24 @@
       ...
     }:
     let
-      isWsl = osConfig.wsl.enable or false;
+      is_wsl = osConfig.wsl.enable or false;
       mk_link = config.lib.file.mkOutOfStoreSymlink;
-      dotfiles_dir = "/home/lucid/dotfiles";
+      dotfiles_dir = "${config.home.homeDirectory}/dotfiles";
 
-      # Desktop-only symlinks (from dotfiles flake input)
-      desktop_links = lib.optionalAttrs (!isWsl) {
-        "rofi" = "rofi";
-        "waybar" = "waybar";
-        "eww" = "eww";
-        "wallust" = "wallust";
+      # Writable symlinks into the local dotfiles checkout.
+      desktop_links = [
+        "rofi"
+        "waybar"
+        "eww"
+        "wallust"
         # Hokum rewrites its config when DND or the theme changes, so it needs a
         # writable out-of-store path like the wallust-generated files above.
-        "hokum" = "hokum";
-      };
-
-      all_links = desktop_links;
+        "hokum"
+      ];
     in
     {
-      xdg.configFile = builtins.mapAttrs (_: relative_path: {
-        source = mk_link "${dotfiles_dir}/${relative_path}";
-      }) all_links;
+      xdg.configFile = lib.genAttrs (lib.optionals (!is_wsl) desktop_links) (name: {
+        source = mk_link "${dotfiles_dir}/${name}";
+      });
     };
 }
