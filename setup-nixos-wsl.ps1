@@ -77,7 +77,7 @@ wsl -d $DistroName -- bash -c "
     sudo cp -r $ConfigMount/* /etc/nixos/
     sudo cp -r $ConfigMount/.gitignore /etc/nixos/ 2>/dev/null || true
     sudo chmod -R +w /etc/nixos/
-    sudo nixos-rebuild switch --flake /etc/nixos#wsl --accept-flake-config 2>&1
+    sudo nixos-rebuild switch --flake /etc/nixos#nixos-wsl --accept-flake-config 2>&1
     echo '  Build complete.'
 "
 
@@ -139,6 +139,6 @@ Write-Host "`n╔═════════════════════
 Write-Host "║     NIXOS WSL IS READY!                                    ║" -ForegroundColor Green
 Write-Host "╚══════════════════════════════════════════════════════════════╝" -ForegroundColor Green
 Write-Host "  Enter WSL:    wsl -d $DistroName" -ForegroundColor White
-Write-Host "  Rebuild:      sudo nixos-rebuild switch --flake ~/nixos#wsl" -ForegroundColor White
+Write-Host "  Rebuild:      sudo nixos-rebuild switch --flake ~/nixos#nixos-wsl" -ForegroundColor White
 Write-Host "  Start pi:     pi" -ForegroundColor White
 Write-Host "`nDone!" -ForegroundColor Green
