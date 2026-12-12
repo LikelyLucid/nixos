@@ -4,7 +4,6 @@
     { pkgs, ... }:
     {
       services.network-manager-applet.enable = true;
-      services.blueman-applet.enable = true;
       services.hyprpolkitagent.enable = true;
       services.cliphist.enable = true;
 

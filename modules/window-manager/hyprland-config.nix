@@ -549,8 +549,6 @@
 
       services.playerctld.enable = true;
 
-      # Ghostty terminal config (wallust will add colors)
-      programs.ghostty.enable = true;
       programs.hyprlock.enable = true;
 
       services.hypridle = {

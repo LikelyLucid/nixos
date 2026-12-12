@@ -60,6 +60,14 @@
       };
     in
     {
+      ############################################
+      # TAILSCALE SYSTRAY (desktop only)
+      ############################################
+      services.tailscale-systray = {
+        enable = true;
+        theme = "dark:nobg";
+      };
+
       home.packages = [ tailscale_route_menu ];
     };
 }

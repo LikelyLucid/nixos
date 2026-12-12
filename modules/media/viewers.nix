@@ -1,18 +1,9 @@
 { ... }:
 {
   homeManager.modules.desktop =
-    { pkgs, ... }:
+    { lib, pkgs, ... }:
     let
-      default_for =
-        desktop_file: mime_types:
-        builtins.listToAttrs (
-          map (mime_type: {
-            name = mime_type;
-            value = desktop_file;
-          }) mime_types
-        );
-
-      image_defaults = default_for "org.gnome.Loupe.desktop" [
+      image_types = [
         "image/apng"
         "image/avif"
         "image/bmp"
@@ -30,7 +21,7 @@
         "image/x-tga"
       ];
 
-      video_defaults = default_for "io.github.celluloid_player.Celluloid.desktop" [
+      video_types = [
         "application/mxf"
         "application/ogg"
         "application/x-flash-video"
@@ -51,7 +42,7 @@
         "x-content/video-dvd"
       ];
 
-      audio_defaults = default_for "io.github.celluloid_player.Celluloid.desktop" [
+      audio_types = [
         "audio/aac"
         "audio/flac"
         "audio/m4a"
@@ -69,7 +60,7 @@
         "x-content/audio-player"
       ];
 
-      document_defaults = default_for "org.gnome.Papers.desktop" [
+      document_types = [
         "application/illustrator"
         "application/vnd.comicbook+zip"
         "application/vnd.comicbook-rar"
@@ -93,7 +84,10 @@
 
       xdg.mimeApps = {
         enable = true;
-        defaultApplications = image_defaults // video_defaults // audio_defaults // document_defaults;
+        defaultApplications =
+          lib.genAttrs image_types (_: "org.gnome.Loupe.desktop")
+          // lib.genAttrs (video_types ++ audio_types) (_: "io.github.celluloid_player.Celluloid.desktop")
+          // lib.genAttrs document_types (_: "org.gnome.Papers.desktop");
       };
     };
 }

@@ -50,7 +50,15 @@
       hokum = (getSystem pkgs.stdenv.hostPlatform.system).packages.hokum;
     in
     {
+      ############################################
+      # NOTIFICATIONS
+      ############################################
       home.packages = [ hokum ];
+
+      home.file.".local/bin/notify-send" = {
+        source = "${pkgs.libnotify}/bin/notify-send";
+        executable = true;
+      };
 
       # config.kdl is NOT declared here: Hokum rewrites it when DND or the theme
       # changes, so a read-only store symlink would break `hokum dnd` and the
